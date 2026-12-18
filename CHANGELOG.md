@@ -2,6 +2,32 @@
 
 Releases of the **hosted service** (`https://digikala-mcp.mmdju.workers.dev/mcp`). Dates are UTC.
 
+## 0.10.0 - 2026-12-18 (UTC)
+
+Digikala moved large parts of its public API in December 2026 and several endpoints this server relied on stopped answering. This release moves every tool onto the new sources and fixes the projection bugs the move exposed.
+
+- **Product tools work again.** Digikala retired `/v2/product/{id}/` (it now returns 403 HTML); the product page lives at `/product/v1/products/{id}/` with the same payload. `product_details`, `product_url`, `product_variants`, `product_sellers`, `compare_products`, `get_products_batch` and the seller grade in `find_best_value` all read from the new path, and `product_price_chart` gets its current price again. `include_comments` is now one separate comments read because the product payload no longer carries `last_comments`.
+
+- **Search moved to discovery v2.** `search_digikala`, `find_best_value`, `search_filters` and `brand_lookup` call `/discovery/api/v2/search` and unwrap its widget envelope; v1 still answers as the site's fallback. Sponsored rows (`properties.is_ad`) are dropped from list projections so a price-sorted page no longer opens with high-priced ads.
+
+- **Category pages are back.** `browse_category` reads `/discovery/api/v1/category-container/{id}`: a leaf category returns its product listing, pager, breadcrumb, description and total slots again (no search fallback), and a landing category returns its `child_categories` as `sub_categories` with a suggestion for the next call.
+
+- **Deals moved to the amazing API.** `/v1/incredible-offers/` now answers with an empty list; `incredible_offers` reads `/amazing/v1/page/0` (main list, up to 100 pages, 10 sorts) and `/amazing/v1/categories` (the deals categories, each with `max_discount`). New `category_id` filter on the main list; `same_day_delivery` and `next_day_delivery` are accepted; `fast_delivery` is gone from this tool because the new listing's own switch does not change results. The other six sections are carousels of at most about 20 cards, not paged lists, and say so when page, sort or category are passed. Cards come from the amazing widget shape (`price{}`, badges, image string) with the same compact fields.
+
+- **Tags and brands by code.** Digikala removed the `/tags/` and `/all-brands/` index pages and their endpoints. `browse_tag` walks `/discovery/api/v1/product-tags/{code}/products` by code (tag pages serve more than 50 pages, so the old 50-page clamp is gone) and answers an unknown code with an empty envelope. `brand_lookup` no longer pretends to read a whole catalogue: it reads the brand facets of a search for the name and returns id, code, titles, brand page URL and match count.
+
+- **Price bounds reach Digikala on their own.** Both `min_price_toman` and `max_price_toman` are forwarded as `price[min]` / `price[max]` on search, category, tag and the main deals list (Digikala honours each one individually on these endpoints). `price_filter_sent_upstream` and `filters_note` are honest on endpoints that take no price parameter (`best_selling`, `similar_products`, deals carousels): they report the bound as page-local instead of claiming it was sent.
+
+- **Attribute filters OR correctly.** Two chips of one attribute group used to overwrite each other in the query object, so only the last option was sent. `buildUrl` now appends array values as repeated keys and `filterParams` groups options by attribute id; verified live (two options of one group return the union).
+
+- **`search_filters` reads the new delivery box.** The site replaced the old top-level fast-delivery switch with a `shipment_methods` switch-box; the server now reads both shapes, skips the city-scoped option, and each switch carries the tool `parameter` name (`ready_to_ship`, `ship_by_seller`, `offline_stock`, `same_day_delivery`, `next_day_delivery`, `fast_delivery`). `seller_type` accepts `digikala` too.
+
+- **Correctness fixes from the review.** `find_best_value` now applies the same thin-sample rule to `min_rating` as every other list tool; the Persian retry skips the query itself instead of retrying it; empty search answers no longer report a returned price range; dictionary lookups (sorts, sections, review orderings) only accept own keys; object-shaped `variants` maps work in every variant walker (sellers, cheaper offer, variant count, seller grade); a cheaper out-of-stock variant is no longer advertised as a cheaper offer; `filters_applied_to_this_page` lists `has_discount` when set; the gate marks 404/4xx/non-JSON throws as errors instead of resetting the block streak; a budget-aborted pacing reservation restores the previous reservation; `find_best_value` accepts `budget_toman` or its `max_price_toman` alias in the schema.
+
+- **Smaller fixes.** Card image URLs must be http(s) (the old normalizer passed any string). The per-isolate cache now caps at 48 entries and evicts expired entries first, keeping memory bounded on Workers. The runtime gate harness warms the Durable Object and accepts a probe that arrives after the pacing gap, so it no longer flakes on slow runners. Public docs tailored to the docs-only showcase repo no longer point at source files that live in the private repo.
+
+- **Tests and docs.** 241 offline tests (including a parser suite for the v2, category and amazing shapes), the fuzz matrix still at 247 cases, the live verify scripts check the deals, category, brand and tag sources too, and the docs are rewritten around the current endpoints.
+
 ## 0.9.2 - 2026-11-13 (UTC)
 
 - **`search_filters` carries the site's own narrowing chips.** The discovery search ships
@@ -260,8 +286,8 @@ anything was written: two parallel requests are fine, six trip the cookie challe
 
 **One line for the whole service**
 
-- **Every upstream call asks a global gate for a turn first** (one Durable Object instance,
-  `digikala-global`). At most two calls in flight, 500ms apart - the load the CDN actually
+- **Every upstream call asks a global gate for a turn first** (`src/gate.ts`: one Durable Object
+  instance, `digikala-global`). At most two calls in flight, 500ms apart - the load the CDN actually
   tolerates - and after a block the whole service cools down for 10s, then 20s, then 30s until a call
   comes back clean. Per-isolate pacing could never see the other isolates, which is exactly how
   parallel callers from different isolates still arrived together.
@@ -349,17 +375,27 @@ denied. Confirmed before fixing, each with the live response in hand.
 
 ## 0.6.3 - 2026-09-21
 
-- **Real rate limit: 60 requests per minute per IP** on POST /mcp, enforced with Cloudflare's Rate Limiting binding - HTTP 429 with `retry-after: 60` when exceeded. The 0.6.0 limiter was removed in 0.6.1 for honest reasons: its counter lived in the isolate, so every isolate had its own budget and no single client ever hit it (measured: 150 requests/minute, zero 429s). The binding's counter is shared across the whole edge location, so the limit finally means what it says - with the same per-location caveat: one IP gets a fresh 60 at each data centre. Normal use never notices; floods don't get far either, but this is abuse protection, not a global quota. Live-verified: a 200-request burst drew 94×200 / 106×429, with clean recovery after the window.
+- **Real rate limit is back: 60 requests per minute per IP** on POST /mcp, enforced with Cloudflare's Rate Limiting binding (GA since 2025-09) - HTTP 429 with `retry-after: 60` when exceeded. The 0.6.0 limiter was removed in 0.6.1 for honest reasons: its counter lived in the isolate, so every isolate had its own budget and no single client ever hit it (measured: 150 requests/minute, zero 429s). The binding's counter is shared across the whole edge location, so the limit finally means what it says. One residual quirk is inherent to the design: budgets are per data centre, so one IP gets a fresh 60 at each location - invisible to normal use, and not a wall for floods either, but no longer a fiction.
 - The limiter **fails open**: local runs (`npm run serve`, `wrangler dev`) have no binding and proceed unthrottled, and a throwing limiter never blocks a request - abuse protection must not become an availability dependency.
-- Fix: `/health` and the MCP handshake report the deployed version again (0.6.2 shipped with the constant still saying 0.6.1 - the release-drift check in this repo's live verify caught it).
+- Fix: `/health` and the MCP handshake report the deployed version again (0.6.2 shipped with the constant still saying 0.6.1 - the release-drift check in the public repo's live verify caught it).
 
 ## 0.6.2 - 2026-09-21
 
-- **`find_best_value` no longer grades the wrong seller.** Live-tested: on two budget queries the graded storefront was absent from every pick - Digikala grades the product's *default* service, which is not always the one behind the picked price. The grade now comes from the variant carrying the pick's exact seller and price, with honest fallbacks; `top_pick_seller_source` names which path won (`variant_match`, `product_default` or `search_card` - the last means only the seller name is certain).
-- **Search results now admit fuzzy matching.** Digikala's search ORs tokens across the catalogue, so a query with no exact match still returns "relevant-ish" items (a gibberish query returned a book with an estimated 999 results). When no result contains every query term, the response now carries `low_confidence: true` with the exact `unmatched_terms`, and `estimate_capped: true` when the fuzzy count hit Digikala's ceiling.
-- **Clamped pages say so.** Text search serves 50 pages, categories 100; asking beyond now returns `page_clamped: true` and `page_requested` instead of silently correcting (search, category, reviews and Q&A).
-- **`search_filters` brands now self-rank.** When upstream sends per-option counts, brands list as `match_count` and real matches sort first - the raw facet pads the list with zero-match brands that previously looked relevant. Without counts, the response says the ordering is unknown rather than inventing one.
-- `compare_products` explains an empty difference list: identical twins produce no differences, and without a note that read as "no specs fetched".
+- **`find_best_value` no longer grades the wrong seller.** Live-tested: on two budget queries the graded storefront was absent from every pick -
+  Digikala grades the product's *default* service, which is not always the one behind the picked price. The grade now comes from the variant
+  carrying the pick's exact seller and price, with honest fallbacks; `top_pick_seller_source` names which path won (`variant_match`,
+  `product_default` or `search_card` - the last means only the seller name is certain).
+- **Search results now admit fuzzy matching.** Digikala's search ORs tokens across the catalogue, so a query with no exact match still
+  returns "relevant-ish" items (a gibberish query returned a book with an estimated 999 results). When no result contains every query term,
+  the response now carries `low_confidence: true` with the exact `unmatched_terms`, and `estimate_capped: true` when the fuzzy count hit
+  Digikala's ceiling.
+- **Clamped pages say so.** Text search serves 50 pages, categories 100; asking beyond now returns `page_clamped: true` and
+  `page_requested` instead of silently correcting (search, category, reviews and Q&A).
+- **`search_filters` brands now self-rank.** When upstream sends per-option counts, brands list as `match_count` and real matches sort first -
+  the raw facet pads the list with zero-match brands that previously looked relevant. Without counts, the response says the ordering is
+  unknown rather than inventing one.
+- `compare_products` explains an empty difference list: identical twins produce no differences, and without a note that read as "no specs
+  fetched".
 - `page` schema descriptions now state the caps out loud.
 
 ## 0.6.1 - 2026-09-20

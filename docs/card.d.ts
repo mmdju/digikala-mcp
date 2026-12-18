@@ -12,6 +12,7 @@ export interface CardShape {
   seller: string | null;
   badges: string[];
   url: string | null;
+  image: string | null;
   /** Deal countdown, only while a deal runs. */
   ends_in_seconds?: number | null;
   /** Deal deadline, when the payload carries one - absent on every ordinary card. */

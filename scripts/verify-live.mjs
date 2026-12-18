@@ -1,19 +1,20 @@
 // Verify the LIVE hosted endpoint speaks MCP correctly.
 // Anyone can run this - it only needs Node.js 18+, no install:
 //
-//   node verify-live.mjs
+//   node scripts/verify-live.mjs
 //
 // The public check behind the hourly CI job: handshake, release version
-// against this repo's CHANGELOG, the tool list, one search + details read,
-// and the two error paths. It talks to the hosted endpoint only - no server
-// source, no keys. Set DIGIKALA_MCP_URL to point it somewhere else.
+// against this repo's CHANGELOG, the tool list, a real search, product details
+// and variants, deals, a category, a brand lookup, a tag shelf, and the two
+// error paths. It talks to the hosted endpoint only - no server source, no
+// keys. Set DIGIKALA_MCP_URL to point it somewhere else.
 //
 // Flake policy: Digikala's CDN sometimes answers the CI region with a cookie
 // challenge instead of data, and the worker then correctly reports an
 // upstream block. Digikala refusing the region for a moment is not a broken
 // server, so those checks report SKIP (exit 0) and only real contract
-// violations report FAIL (exit 1). The workflow gives a failed run one retry
-// after a cooldown, so this script stays single-shot on purpose.
+// violations report FAIL (exit 1). The workflow retries a failed run twice
+// after cooldowns, so this script stays single-shot on purpose.
 import { readFileSync } from "node:fs";
 
 const ENDPOINT = process.env.DIGIKALA_MCP_URL ?? "https://digikala-mcp.mmdju.workers.dev/mcp";
@@ -126,7 +127,46 @@ async function main() {
   if (first.id) {
     const details = readTool(await rpc("tools/call", { name: "product_details", arguments: { id: first.id } }));
     checkOrSkip("details returns a title", details.blocked, !!details.doc?.title, details.blocked ? "" : String(details.doc?.title ?? "").slice(0, 40));
+    const variants = readTool(await rpc("tools/call", { name: "product_variants", arguments: { id: first.id } }));
+    checkOrSkip(
+      "product_variants returns variants",
+      variants.blocked,
+      (variants.doc?.variants ?? []).length > 0,
+      variants.blocked ? "" : `${(variants.doc?.variants ?? []).length} variants`
+    );
   }
+
+  // The other sources Digikala moved in December 2026: deals, category pages,
+  // brand lookup and tag shelves. Each one is exercised so a silent endpoint
+  // change turns the badge red instead of letting a tool answer empty.
+  const offers = readTool(await rpc("tools/call", { name: "incredible_offers", arguments: { limit: 2 } }));
+  checkOrSkip(
+    "incredible_offers returns deals",
+    offers.blocked,
+    (offers.doc?.items ?? []).length > 0,
+    offers.blocked ? "" : `${(offers.doc?.items ?? []).length} deals`
+  );
+  const category = readTool(await rpc("tools/call", { name: "browse_category", arguments: { category_id: 11, limit: 2 } }));
+  checkOrSkip(
+    "browse_category returns items",
+    category.blocked,
+    (category.doc?.items ?? []).length > 0,
+    category.blocked ? "" : `${(category.doc?.items ?? []).length} items`
+  );
+  const brand = readTool(await rpc("tools/call", { name: "brand_lookup", arguments: { query: "سامسونگ", limit: 3 } }));
+  checkOrSkip(
+    "brand_lookup resolves a brand code",
+    brand.blocked,
+    brand.doc?.brands?.[0]?.code === "samsung",
+    brand.blocked ? "" : String(brand.doc?.brands?.[0]?.code ?? "none")
+  );
+  const tag = readTool(await rpc("tools/call", { name: "browse_tag", arguments: { code: "spongebob", limit: 2 } }));
+  checkOrSkip(
+    "browse_tag returns shelf items",
+    tag.blocked,
+    (tag.doc?.items ?? []).length > 0,
+    tag.blocked ? "" : `${(tag.doc?.items ?? []).length} items`
+  );
 
   // Error paths: a dead id and an unknown tool both answer with a message,
   // not a crash.

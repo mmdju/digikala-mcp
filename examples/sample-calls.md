@@ -66,9 +66,11 @@ Agent calls:
 
 ```json
 { "tool": "incredible_offers", "arguments": { "limit": 10, "min_discount": 20 } }
+{ "tool": "incredible_offers", "arguments": { "limit": 10, "category_id": 5966, "sort": "biggest_discount" } }
+{ "tool": "incredible_offers", "arguments": { "section": "running_out", "limit": 10 } }
 ```
 
-User gets: today's **شگفت‌انگیز + other promotions** with discount percents. Stock on deals moves fast - open the URL quickly.
+User gets: today's **شگفت‌انگیز + other promotions** with discount percents. The first call is the main paged list and returns the deals `categories` (ids and max discount); pass one as `category_id` to narrow it. The last call reads one of the shelf carousels (`running_out`, `lightening`, `fresh`, `deal_of_the_day`, `teasing`, `early_access`), which hold at most about 20 cards each and are not paged. Stock on deals moves fast - open the URL quickly.
 
 ---
 
@@ -161,3 +163,6 @@ User gets: **every storefront behind that product, cheapest offer first** - with
 - Vague wording first goes to **`digikala_suggest`** - it turns slang into real search terms plus a `category_id`.
 - **Always link the product URL** in whatever you show the user. Prices and stock move constantly.
 - Tool results are **capped** (default 10, max 30) to protect agent context - ask for more only when needed.
+- **Both price bounds work upstream:** `min_price_toman` and `max_price_toman` each scope the market (a ceiling sorts cheapest first, a floor sorts most expensive first); pass both for a range.
+- **Tag shelves and brands use their codes:** `browse_tag` takes the code from `digikala.com/tags/<code>/` (for example `spongebob`), and `brand_lookup` returns a brand `code` and page URL next to the `id`.
+- **Landing categories list their children:** call `browse_category` on a parent id and it returns `sub_categories` with the ids to browse next.

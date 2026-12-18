@@ -15,10 +15,12 @@ import urllib.request
 
 ENDPOINT = os.environ.get("DIGIKALA_MCP_URL", "https://digikala-mcp.mmdju.workers.dev/mcp")
 
-# Prefixes the worker uses to say "upstream refused this region", newest
-# first; both ask the caller to retry in a moment.
+# Prefixes the worker uses when it asks the caller to retry in a moment:
+# an upstream CDN block or the gate handing the request back before it reached
+# Digikala.
 BLOCKED_PREFIXES = (
     "Digikala is temporarily not serving data",
+    "Digikala is temporarily limiting how fast we may call it",
     "Digikala's CDN keeps asking",
 )
 
