@@ -24,9 +24,11 @@ Digikala moved large parts of its public API in December 2026 and several endpoi
 
 - **Correctness fixes from the review.** `find_best_value` now applies the same thin-sample rule to `min_rating` as every other list tool; the Persian retry skips the query itself instead of retrying it; empty search answers no longer report a returned price range; dictionary lookups (sorts, sections, review orderings) only accept own keys; object-shaped `variants` maps work in every variant walker (sellers, cheaper offer, variant count, seller grade); a cheaper out-of-stock variant is no longer advertised as a cheaper offer; `filters_applied_to_this_page` lists `has_discount` when set; the gate marks 404/4xx/non-JSON throws as errors instead of resetting the block streak; a budget-aborted pacing reservation restores the previous reservation; `find_best_value` accepts `budget_toman` or its `max_price_toman` alias in the schema.
 
-- **Smaller fixes.** Card image URLs must be http(s) (the old normalizer passed any string). The per-isolate cache now caps at 48 entries and evicts expired entries first, keeping memory bounded on Workers. The runtime gate harness warms the Durable Object and accepts a probe that arrives after the pacing gap, so it no longer flakes on slow runners. Public docs tailored to the docs-only showcase repo no longer point at source files that live in the private repo.
+- **Smaller fixes.** Card image URLs must be http(s) (the old normalizer passed any string). The per-isolate cache now caps at 48 entries and evicts expired entries first, keeping memory bounded on Workers. The runtime gate harness warms the Durable Object and accepts a probe that arrives after the pacing gap, so it no longer flakes on slow runners.
 
-- **Tests and docs.** 241 offline tests (including a parser suite for the v2, category and amazing shapes), the fuzz matrix still at 247 cases, the live verify scripts check the deals, category, brand and tag sources too, and the docs are rewritten around the current endpoints.
+- **Open source.** The source and the docs now live together in the public repository under the MIT license; the showcase-only license is gone. The landing fonts are Vazirmatn (SIL OFL, `assets/OFL-Vazirmatn.txt`) instead of the paid Doran files, the tree has no local paths, and the `fa-text-utils` dependency resolves over HTTPS so a fresh clone installs without an SSH key.
+
+- **Tests and docs.** 240 offline tests (including a parser suite for the v2, category and amazing shapes), the fuzz matrix still at 247 cases, the live verify scripts check the deals, category, brand and tag sources too, and the docs are rewritten around the current endpoints.
 
 ## 0.9.2 - 2026-11-13 (UTC)
 

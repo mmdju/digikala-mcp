@@ -1,0 +1,48 @@
+{
+  "name": "digikala-mcp",
+  "private": true,
+  "version": "0.10.0",
+  "license": "MIT",
+  "description": "MCP server for Digikala: search, compare and price-check products on Iran's largest marketplace. Read-only, no API key.",
+  "keywords": [
+    "digikala",
+    "mcp",
+    "model-context-protocol",
+    "cloudflare-workers",
+    "price-comparison"
+  ],
+  "homepage": "https://github.com/mmdju/digikala-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/mmdju/digikala-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mmdju/digikala-mcp.git"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "serve": "node dist/index.js --http",
+    "test": "npm run build && node --test tests/normalize.test.mjs tests/projection.test.mjs tests/parsers.test.mjs tests/tools.test.mjs tests/regressions.test.mjs tests/cache.test.mjs tests/gate.test.mjs tests/http-shapes.test.mjs tests/http-hardening.test.mjs tests/tool-runners.test.mjs tests/agent-surface.test.mjs tests/health.test.mjs tests/version-sync.test.mjs tests/test-manifest.test.mjs",
+    "test:live": "npm run build && node scripts/test-client.mjs",
+    "probe": "node scripts/probe-api.mjs",
+    "verify:truth": "npm run build && node scripts/verify-truth.mjs",
+    "verify:live": "node scripts/verify-live.mjs",
+    "fuzz": "npm run build && node scripts/fuzz-invalid.mjs",
+    "test:runtime": "npm run build && node scripts/check-gate-runtime.mjs",
+    "stats": "node scripts/gate-stats.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "fa-text-utils": "git+https://github.com/mmdju/fa-text-utils.git#v1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0",
+    "wrangler": "^4.135.0"
+  }
+}

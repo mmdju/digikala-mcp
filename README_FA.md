@@ -1,10 +1,10 @@
 # Digikala MCP
 
-سرور MCP دیجی‌کالا، بزرگ‌ترین فروشگاه آنلاین ایران: جست‌وجوی محصول، قیمت به تومان، تخفیف، امتیاز، فروشنده، دیدگاه خریداران، شگفت‌انگیزها و پرفروش‌ها. فقط خواندنی و بدون کلید API.
+سرور MCP متن‌باز دیجی‌کالا، بزرگ‌ترین فروشگاه آنلاین ایران: جست‌وجوی محصول، قیمت به تومان، تخفیف، امتیاز، فروشنده، دیدگاه خریداران، شگفت‌انگیزها و پرفروش‌ها. فقط خواندنی و بدون کلید API.
 
 آدرس زنده: `https://digikala-mcp.mmdju.workers.dev/mcp` (Streamable HTTP)
 
-[English](README.md) · [نمونه گفت‌وگوها](examples/sample-calls.md) · [مرجع ابزارها](docs/tools.md) · [تغییرات](CHANGELOG.md)
+[English](README.md) · [نمونه گفت‌وگوها](examples/sample-calls.md) · [مرجع ابزارها](docs/tools.md) · [معماری](docs/architecture.md) · [تغییرات](CHANGELOG.md) · [امنیت](SECURITY.md)
 
 ## اتصال
 
@@ -28,6 +28,41 @@ curl -sS https://digikala-mcp.mmdju.workers.dev/mcp \
   -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_digikala","arguments":{"query":"هدفون بی سیم","limit":2}}}'
 ```
+
+### اجرای محلی
+
+به Node.js نسخه ۲۲ یا جدیدتر نیاز است.
+
+```bash
+npm install
+npm run build
+node dist/index.js        # stdio
+npm run serve             # Streamable HTTP روی http://localhost:3000/mcp (+ /health)
+```
+
+تنظیم stdio محلی بعد از بیلد:
+
+```json
+{
+  "mcpServers": {
+    "digikala": { "command": "node", "args": ["path/to/digikala-mcp/dist/index.js"] }
+  }
+}
+```
+
+بررسی‌های مفید:
+
+```bash
+npm test                  # تست‌های آفلاین
+npm run fuzz              # ورودی‌های نامعتبر، آفلاین
+npm run test:runtime      # اجرای workerd و تست واقعی Durable Object
+npm run test:live         # تست زنده همه ابزارها
+npm run probe             # شکل آدرس‌های فعلی و قدیمی
+npm run verify:truth      # مقایسه خروجی ابزارها با پاسخ واقعی دیجی‌کالا
+npm run verify:live       # بررسی سرویس زنده از طریق MCP
+```
+
+استقرار روی Cloudflare Workers (حساب `mmdju`): اول `npx wrangler whoami` را چک کن، بعد `npm run build && npx wrangler deploy --profile mmdju`.
 
 ## ۱۹ ابزار، دسته‌بندی‌شده بر اساس سوال
 
@@ -120,10 +155,31 @@ node scripts/verify-live.mjs   # Node.js 18+، بدون نصب چیزی
 
 این اسکریپت دست‌دهی، نسخه زنده در برابر CHANGELOG، فهرست ابزارها، یک جست‌وجوی واقعی همراه با جزئیات و تنوع‌ها، شگفت‌انگیزها، دسته‌بندی، برند، تگ و دو مسیر خطا را بررسی می‌کند. همین اسکریپت هر ساعت در CI اجرا می‌شود ([![Live verify](https://github.com/mmdju/digikala-mcp/actions/workflows/verify.yml/badge.svg)](https://github.com/mmdju/digikala-mcp/actions/workflows/verify.yml))؛ اگر سرویس یا API دیجی‌کالا تغییر کند، بج قرمز می‌شود. [examples/python.py](examples/python.py) هم یک کلاینت آماده با کتابخانه استاندارد پایتون است.
 
+## ساختار پروژه
+
+```
+src/config.ts       آدرس‌ها، فاصله‌گذاری، مدت کش، اعتبارسنجی و محدودیت‌ها
+src/http.ts         درخواست‌های سریالی، چالش digicdn_cookie، تلاش دوباره و کش مشترک
+src/gate.ts         وضعیت و کلاینت Durable Object برای دروازه
+src/normalize.ts    یکسان‌سازی فارسی، تومان و ریال، امتیاز و پاک‌سازی آدرس تصویر
+src/project.ts      تبدیل JSON خام به کارت فشرده؛ توابع آدرس‌ها و کش
+src/tools.ts        ۱۹ ابزار: طرح‌واره‌ها، توضیح‌ها و منطق هر ابزار
+src/server.ts       ساخت سرور MCP مشترک و دستورهای آن
+src/index.ts        ورودی Node: stdio و Streamable HTTP
+src/worker.ts       ورودی Cloudflare Workers
+src/cache.ts        کش TTL هر نسخه با ادغام درخواست‌های هم‌زمان
+src/landing.ts      صفحه‌های فرود تولیدشده
+src/fonts.ts        فایل‌های فونت وزیرمتن تولیدشده
+src/og-image.ts     تصویر اشتراک‌گذاری تولیدشده
+landing/*.html      منبع صفحه‌ها؛ ویرایش کن، بعد scripts/gen-landing.mjs را اجرا کن
+tests/              تست‌های آفلاین (node:test)
+scripts/            پروب‌ها، بررسی‌های زنده، تولیدکننده‌ها و هارنس دروازه
+```
+
 ## منبع داده
 
 API عمومی دیجی‌کالا (**مستندنشده و در معرض تغییر**). این پروژه وابسته به دیجی‌کالا نیست و تأییدیه‌ای از آن ندارد.
 
 ## مجوز
 
-مخزن نمایشی: مستندات، نمونه‌ها و اسکریپت مستقل بررسی زنده، **بدون سورس سرور**؛ فایل [LICENSE](LICENSE) را ببین. نکات امنیتی در [SECURITY.md](SECURITY.md) و نسخه انگلیسی در [README.md](README.md).
+MIT، فایل [LICENSE](LICENSE). نکات امنیتی در [SECURITY.md](SECURITY.md) و نسخه انگلیسی در [README.md](README.md). فونت صفحه‌ها وزیرمتن با مجوز SIL OFL است ([assets/OFL-Vazirmatn.txt](assets/OFL-Vazirmatn.txt)).

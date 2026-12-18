@@ -1,0 +1,44 @@
+name = "digikala-mcp"
+main = "dist/worker.js"
+compatibility_date = "2026-09-01"
+# Cloudflare account: Mmdju (workers.dev subdomain: mmdju)
+account_id = "525eb5c067d16e8bcb2eab23b20ee7a1"
+
+# The solved CDN challenge cookie and the response cache both live in the Cache
+# API (caches.default), which needs no binding and has no per-day write quota.
+# The DK_COOKIE KV namespace this worker used to bind was burning the free
+# plan's 1,000 writes a day and failing every call once it ran out, so it is
+# gone - the namespace can be deleted from the dashboard whenever.
+
+# Real, location-wide per-IP rate limit for POST /mcp (20 requests / 60 s).
+# The in-Worker counter that used to sit in worker.ts could not do this job:
+# every isolate kept its own count, so a single client never reached the
+# advertised budget (measured: 150 requests in a minute, zero 429s). This
+# binding shares one counter across the whole edge location and is GA since
+# 2025-09. Local runs (`npm run serve`, wrangler dev) have no such binding,
+# so the worker must fail open when it is absent - see rateLimiter in worker.ts.
+ratelimits = [{ name = "MCP_RATE_LIMITER", namespace_id = "1001", simple = { limit = 20, period = 60 } }]
+
+# The gate: one Durable Object instance named "digikala-global" that every
+# upstream HTTP call passes through (src/gate.ts). Pacing inside one isolate
+# cannot see the other isolates, and that is the measured failure - two parallel
+# calls are fine, six trip Digikala's CDN challenge. Absent in local runs, so the
+# worker falls back to per-isolate pacing.
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+# SQLite-backed, which is what the Workers free plan requires of a Durable
+# Object. Applied atomically at deploy time; nothing exists until a deploy runs.
+[[migrations]]
+tag = "v1-gate"
+new_sqlite_classes = ["Gatekeeper"]
+
+# Temporary error log for upstream failures (blocked / wait / network / 5xx).
+# Only the tool name, error kind, status and request path are recorded -
+# never user queries, IPs or product titles.
+[[d1_databases]]
+binding = "ERROR_DB"
+database_name = "digikala-mcp-errors"
+database_id = "ceb8270b-a9da-401c-8b00-ca043006a0a5"
+migrations_dir = "migrations"

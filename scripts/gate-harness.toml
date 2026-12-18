@@ -1,0 +1,15 @@
+# Local-only config for scripts/gate-harness.mjs. Same Durable Object setup as
+# wrangler.toml, nothing else: this is what lets the real gate run in workerd
+# without touching the deployed worker.
+name = "gate-harness"
+main = "gate-harness.mjs"
+compatibility_date = "2026-09-01"
+account_id = "525eb5c067d16e8bcb2eab23b20ee7a1"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+[[migrations]]
+tag = "v1-gate"
+new_sqlite_classes = ["Gatekeeper"]

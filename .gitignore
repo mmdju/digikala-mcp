@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.dev.vars
+.wrangler/
+*.log
+*.db
+data/
+.DS_Store
+Thumbs.db
+__pycache__/
+
+# Ad-hoc upstream probes. They hammer Digikala and the deployed service (one
+# writes to production D1), so they stay local and out of the shipped scripts.
+scripts/probe-limits.mjs
+scripts/probe-cf-limits.mjs
